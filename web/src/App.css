@@ -253,6 +253,17 @@ fieldset {
   white-space: nowrap;
 }
 
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.account-link[aria-current='page'] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .app-bar {
     gap: 8px;
@@ -2038,6 +2049,7 @@ main .train-panel h1 {
 
 .dashboard,
 .history,
+.account,
 .result,
 .not-found,
 .admin-only,
@@ -2243,8 +2255,23 @@ button.cal-day {
   color: var(--color-ink2);
 }
 
-.history-admin {
+.history-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   padding: 0 4px;
+}
+
+.history-admin {
+  margin: 0;
+}
+
+.history-admin a {
+  color: var(--color-ink2);
+}
+
+.history-admin a:hover {
+  color: var(--color-ink);
 }
 
 @media (max-width: 720px) {
@@ -2423,4 +2450,123 @@ button.measure:disabled {
 .setup-guide-foot .primary {
   width: 100%;
   margin-top: 0;
+}
+
+/* ---------- Trang Tài khoản (#account, Việc 9) ---------- */
+.account {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-gap);
+}
+
+.account-alert {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.account-meta {
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-meta > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-body-sm);
+}
+
+.account-meta > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.account-meta dt {
+  color: var(--color-ink2);
+}
+
+.account-meta dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.account-section h2,
+.account-section p {
+  margin: 0;
+}
+
+.account-section .label {
+  font-size: var(--text-label);
+  color: var(--color-ink2);
+  line-height: 1.5;
+}
+
+.account-note {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink2);
+}
+
+.account-confirm-copy {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-ink2);
+  line-height: 1.5;
+}
+
+.account-confirm-copy strong {
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
+/* Hành động hệ thống phá huỷ dữ liệu: dùng token `danger` (DESIGN.md). */
+.danger-button {
+  min-height: var(--size-touch);
+  padding: 0 18px;
+  border: 1.5px solid var(--color-danger);
+  border-radius: var(--radius-input);
+  background: var(--color-danger);
+  color: var(--color-card);
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.danger-button.outline {
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.danger-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.danger-button:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+
+.account-delete-foot {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
 }

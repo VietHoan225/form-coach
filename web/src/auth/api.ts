@@ -1,12 +1,20 @@
 // Gọi API đăng nhập (ARCHITECTURE §4). Phiên đăng nhập là cookie HttpOnly do server đặt:
 // JavaScript không đọc được nó, trình duyệt tự gửi kèm mọi request cùng nguồn (kể cả qua proxy
 // /api của Vite), nên ở đây không lưu token nào.
+import { failure } from '../http'
 import { googleMessage, lockoutMessage } from './validate'
 
 export interface User {
   id: number
   email: string
   is_admin: boolean // email trong FORMCOACH_ADMIN_EMAILS: được dùng công cụ dữ liệu (D0)
+}
+
+export interface AccountInfo extends User {
+  auth_method: 'google' | 'password'
+  created_at: string
+  n_sessions: number
+  n_reps: number
 }
 
 export type AuthMode = 'login' | 'register'
@@ -108,4 +116,27 @@ export async function logout(): Promise<void> {
     throw new Error('Không đăng xuất được: mất kết nối tới máy chủ. Vui lòng thử lại.')
   }
   if (!r.ok) throw new Error(`Không đăng xuất được: máy chủ gặp lỗi (HTTP ${r.status}). Vui lòng thử lại.`)
+}
+
+/** Thông tin chi tiết tài khoản hiện tại từ server. */
+export async function fetchAccount(): Promise<AccountInfo> {
+  let r: Response
+  try {
+    r = await fetch('/api/account')
+  } catch {
+    throw new Error(NETWORK)
+  }
+  if (!r.ok) throw await failure(r)
+  return r.json()
+}
+
+/** Xoá vĩnh viễn tài khoản và toàn bộ dữ liệu DB của mình. */
+export async function deleteAccount(): Promise<void> {
+  let r: Response
+  try {
+    r = await fetch('/api/account', { method: 'DELETE' })
+  } catch {
+    throw new Error('Không xoá được tài khoản: mất kết nối tới máy chủ. Vui lòng thử lại.')
+  }
+  if (!r.ok) throw await failure(r)
 }

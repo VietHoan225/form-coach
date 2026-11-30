@@ -343,6 +343,13 @@ def google(body: GoogleCredential, response: Response, db: Db) -> dict[str, Any]
     return _user_json(row["id"], row["email"])
 
 
+def clear_session_cookie(response: Response) -> None:
+    """Xoá cookie phiên trên trình duyệt (dùng khi đăng xuất hoặc xoá tài khoản)."""
+    response.delete_cookie(
+        COOKIE_NAME, path="/", secure=_cookie_secure(), httponly=True, samesite="lax"
+    )
+
+
 @router.post("/logout")
 def logout(
     response: Response,
@@ -353,9 +360,7 @@ def logout(
     if token:
         db.execute("DELETE FROM auth_tokens WHERE token_hash = %s", (_hash_token(token),))
         db.commit()
-    response.delete_cookie(
-        COOKIE_NAME, path="/", secure=_cookie_secure(), httponly=True, samesite="lax"
-    )
+    clear_session_cookie(response)
     return {"logged_out": True}
 
 
@@ -364,3 +369,37 @@ def me(user: Annotated[User, Depends(current_user)]) -> dict[str, Any]:
     """Người dùng đang đăng nhập (web dùng để biết có cần hiện màn đăng nhập không, và có hiện
     công cụ dữ liệu không: `is_admin`)."""
     return {"id": user.id, "email": user.email, "is_admin": is_admin(user)}
+
+
+def account_info(db: Connection, user: User) -> dict[str, Any]:
+    """Thông tin tài khoản hiện tại (kiểu đăng nhập, ngày tạo, số hiệp và rep đã lưu)."""
+    row = db.execute(
+        "SELECT u.id, u.email, u.created_at, u.google_sub,"
+        " COUNT(DISTINCT s.id) AS n_sessions, COUNT(r.id) AS n_reps"
+        " FROM users u"
+        " LEFT JOIN sessions s ON s.user_id = u.id"
+        " LEFT JOIN reps r ON r.session_pk = s.id"
+        " WHERE u.id = %s"
+        " GROUP BY u.id, u.email, u.created_at, u.google_sub",
+        (user.id,),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=401, detail="tài khoản không tồn tại")
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "is_admin": is_admin(user),
+        "auth_method": "google" if row["google_sub"] is not None else "password",
+        "created_at": row["created_at"],
+        "n_sessions": int(row["n_sessions"]),
+        "n_reps": int(row["n_reps"]),
+    }
+
+
+def delete_account(db: Connection, response: Response, user: User) -> None:
+    """Xoá vĩnh viễn tài khoản và mọi dữ liệu DB liên quan (ON DELETE CASCADE), rồi xoá cookie."""
+    # login_failures không có khoá ngoại tới users nên dọn riêng theo email_key.
+    db.execute("DELETE FROM login_failures WHERE email_key = %s", (user.email.lower(),))
+    db.execute("DELETE FROM users WHERE id = %s", (user.id,))
+    db.commit()
+    clear_session_cookie(response)

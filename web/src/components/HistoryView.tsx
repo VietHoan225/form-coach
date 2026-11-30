@@ -180,11 +180,16 @@ export default function HistoryView({ admin }: Props) {
         )}
       </section>
 
-      {admin && (
+      <div className="history-links">
         <p className="label history-admin">
-          <a href="#label">Gán nhãn (công cụ dữ liệu) →</a>
+          <a href="#account">Tài khoản &amp; dữ liệu →</a>
         </p>
-      )}
+        {admin && (
+          <p className="label history-admin">
+            <a href="#label">Gán nhãn (công cụ dữ liệu) →</a>
+          </p>
+        )}
+      </div>
     </div>
   )
 }

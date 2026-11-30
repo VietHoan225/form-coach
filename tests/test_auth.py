@@ -365,3 +365,98 @@ def test_old_failures_are_cleaned_up(anon_client: TestClient, clock) -> None:
     keys = [r["email_key"] for r in conn.execute("SELECT email_key FROM login_failures")]
     conn.close()
     assert sorted(keys) == ["an@example.com", "khac@example.com"]
+
+
+# --- tài khoản (xem thông tin & xoá vĩnh viễn) ---
+
+
+@pytest.mark.parametrize(("method", "path"), [("get", "/api/account"), ("delete", "/api/account")])
+def test_account_endpoints_need_login(anon_client: TestClient, method: str, path: str) -> None:
+    assert getattr(anon_client, method)(path).status_code == 401
+
+
+def test_account_info_counts_sessions_reps_and_auth_method(anon_client: TestClient) -> None:
+    _register(anon_client, "An@Example.com")
+    r0 = anon_client.get("/api/account")
+    assert r0.status_code == 200
+    d0 = r0.json()
+    assert d0["email"] == "An@Example.com"
+    assert d0["is_admin"] is False
+    assert d0["auth_method"] == "password"
+    assert d0["n_sessions"] == 0 and d0["n_reps"] == 0
+    assert d0["created_at"]
+
+    # Gửi một hiệp nhiều rep: COUNT(DISTINCT s.id) phải ra 1 hiệp, không bị nhân theo số rep.
+    up = anon_client.post("/api/sessions", json=train_session())
+    assert up.status_code == 201
+    n_reps = up.json()["summary"]["n_reps"]
+    assert n_reps > 0
+
+    d1 = anon_client.get("/api/account").json()
+    assert d1["n_sessions"] == 1
+    assert d1["n_reps"] == n_reps
+
+    # Nếu user đã gắn Google (`google_sub` khác NULL), auth_method phải là "google".
+    conn = connect()
+    with conn:
+        conn.execute("UPDATE users SET google_sub = 'sub-an-1', password_hash = NULL")
+    conn.close()
+    assert anon_client.get("/api/account").json()["auth_method"] == "google"
+
+
+def test_delete_account_cascades_only_current_user(anon_client: TestClient) -> None:
+    # Tạo dữ liệu cho user A (sẽ xoá) và user B (phải giữ nguyên).
+    _register(anon_client, "An@Example.com")
+    token_a = anon_client.cookies[COOKIE_NAME]
+    sess_a = {**train_session(), "session_id": "2026-11-30T08-00-00_a1_pushup"}
+    assert anon_client.post("/api/sessions", json=sess_a).status_code == 201
+    assert (
+        anon_client.put(
+            "/api/goals",
+            json={
+                "exercise": "pushup",
+                "daily_reps": 30,
+                "today": datetime.now(UTC).date().isoformat(),
+            },
+        ).status_code
+        == 200
+    )
+    anon_client.cookies.clear()
+    # Ghi thêm một lần sai cho cả A và B để kiểm tra bảng login_failures (không có khoá ngoại).
+    _login(anon_client, "an@example.com", password="sai-mat-khau")
+    _login(anon_client, "binh@example.com", password="sai-mat-khau")
+
+    _register(anon_client, "binh@example.com")
+    sess_b = {**train_session(), "session_id": "2026-11-30T08-01-00_b1_pushup"}
+    assert anon_client.post("/api/sessions", json=sess_b).status_code == 201
+    token_b = anon_client.cookies[COOKIE_NAME]
+
+    # Quay lại dùng phiên của A và xoá tài khoản A.
+    anon_client.cookies.clear()
+    anon_client.cookies.set(COOKIE_NAME, token_a)
+    res = anon_client.delete("/api/account")
+    assert res.status_code == 200 and res.json() == {"deleted": True}
+    assert f"{COOKIE_NAME}=" in res.headers.get("set-cookie", "")
+
+    # Phiên cũ của A không còn dùng được nữa.
+    anon_client.cookies.set(COOKIE_NAME, token_a)
+    assert anon_client.get("/api/auth/me").status_code == 401
+    assert anon_client.get("/api/account").status_code == 401
+
+    # Dữ liệu DB của A đã sạch hoàn toàn; của B còn nguyên vẹn.
+    conn = connect()
+    emails = [r["email"] for r in conn.execute("SELECT email FROM users")]
+    sess_ids = [r["session_id"] for r in conn.execute("SELECT session_id FROM sessions")]
+    goal_count = conn.execute("SELECT COUNT(*) AS n FROM goals").fetchone()["n"]
+    fail_keys = [r["email_key"] for r in conn.execute("SELECT email_key FROM login_failures")]
+    conn.close()
+    assert emails == ["binh@example.com"]
+    assert sess_ids == ["2026-11-30T08-01-00_b1_pushup"]
+    assert goal_count == 0
+    assert fail_keys == ["binh@example.com"]
+
+    # B vẫn đăng nhập và xem được kết quả của mình.
+    anon_client.cookies.clear()
+    anon_client.cookies.set(COOKIE_NAME, token_b)
+    assert anon_client.get("/api/auth/me").json()["email"] == "binh@example.com"
+    assert len(anon_client.get("/api/results").json()) == 1
