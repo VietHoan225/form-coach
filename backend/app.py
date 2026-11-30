@@ -25,7 +25,7 @@ from typing import Annotated, Any
 
 import numpy as np
 import psycopg
-from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -380,6 +380,19 @@ def put_labels(
 
     save_labels(labels, data_dir())
     return {"session_id": session_id, "n_reps": len(labels.reps), "saved": True}
+
+
+@protected.get("/api/account")
+def get_account(db: Db, user: CurrentUser) -> dict[str, Any]:
+    """Thông tin tài khoản của chính mình (kiểu đăng nhập, ngày tạo, tổng hiệp/rep)."""
+    return auth.account_info(db, user)
+
+
+@protected.delete("/api/account")
+def remove_account(response: Response, db: Db, user: CurrentUser) -> dict[str, Any]:
+    """Xoá vĩnh viễn tài khoản và mọi dữ liệu DB của chính mình (hiệp, rep, keypoint, mục tiêu)."""
+    auth.delete_account(db, response, user)
+    return {"deleted": True}
 
 
 # Phải gọi SAU khi khai báo route: include_router chép các route đang có tại thời điểm gọi.

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useModalDialog } from '../dialog'
 import SetupIllustration from './SetupIllustration'
 
 interface Props {
@@ -32,46 +32,7 @@ const TIPS = [
  * quay lại và trả focus về nút mở; kết hợp createPortal ra document.body.
  */
 export default function SetupGuideModal({ open, onClose }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
-  // Đồng bộ prop `open` với trạng thái modal của <dialog>.
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      dialog.showModal()
-    } else if (!open && dialog.open) {
-      dialog.close()
-    }
-  }, [open])
-
-  // Dự phòng light-dismiss cho trình duyệt chưa hỗ trợ `closedby="any"` (Safari).
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return
-
-    let pressedOutside = false
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect()
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-    }
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e)
-    }
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e) && dialog.open) {
-        dialog.close()
-      }
-      pressedOutside = false
-    }
-
-    dialog.addEventListener('pointerdown', onPointerDown)
-    dialog.addEventListener('pointerup', onPointerUp)
-    return () => {
-      dialog.removeEventListener('pointerdown', onPointerDown)
-      dialog.removeEventListener('pointerup', onPointerUp)
-    }
-  }, [])
+  const dialogRef = useModalDialog(open)
 
   function handleClose() {
     const dialog = dialogRef.current

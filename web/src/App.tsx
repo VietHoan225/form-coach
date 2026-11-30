@@ -3,6 +3,7 @@ import { fetchAuthOptions, fetchMe, logout } from './auth/api'
 import type { AuthOptions } from './auth/api'
 import type { User } from './auth/api'
 import AuditLabel from './components/AuditLabel'
+import AccountView from './components/AccountView'
 import CaptureView from './components/CaptureView'
 import DashboardView from './components/DashboardView'
 import HistoryView from './components/HistoryView'
@@ -18,7 +19,18 @@ import TrainView from './components/TrainView'
 import { UNAUTHORIZED_EVENT } from './http'
 import './App.css'
 
-type Tab = 'landing' | 'login' | 'dashboard' | 'capture' | 'history' | 'label' | 'quick' | 'result' | 'audit' | 'not-found'
+type Tab =
+  | 'landing'
+  | 'login'
+  | 'dashboard'
+  | 'capture'
+  | 'history'
+  | 'account'
+  | 'label'
+  | 'quick'
+  | 'result'
+  | 'audit'
+  | 'not-found'
 
 const TAB_TITLES: Record<Tab, string> = {
   landing: 'Giới thiệu',
@@ -26,6 +38,7 @@ const TAB_TITLES: Record<Tab, string> = {
   dashboard: 'Dashboard',
   capture: 'Tập',
   history: 'Lịch sử',
+  account: 'Tài khoản',
   label: 'Gán nhãn',
   quick: 'Gán nhãn nhanh',
   result: 'Kết quả',
@@ -45,6 +58,7 @@ function tabFromHash(): Tab {
   if (hash.startsWith('#audit/')) return 'audit'
   if (hash === '#capture') return 'capture'
   if (hash === '#history') return 'history'
+  if (hash === '#account') return 'account'
   if (hash === '#label') return 'label'
   return hash === '#quick' ? 'quick' : 'not-found'
 }
@@ -305,9 +319,14 @@ export default function App() {
         </nav>
         <div className="app-bar-actions">
           <ThemeToggle />
-          <button type="button" className="text-button" onClick={signOut} title={user.email}>
-            Đăng xuất
-          </button>
+          <a
+            className="text-button account-link"
+            href="#account"
+            aria-current={tab === 'account' ? 'page' : undefined}
+            title={user.email}
+          >
+            Tài khoản
+          </a>
         </div>
       </header>
       {signOutError && (
@@ -319,6 +338,16 @@ export default function App() {
       {tab === 'dashboard' && <DashboardView />}
       {/* Gắn lại mỗi lần mở tab, như Dashboard: thấy ngay hiệp vừa tập. */}
       {tab === 'history' && <HistoryView admin={admin} />}
+      {tab === 'account' && (
+        <AccountView
+          user={user}
+          onSignOut={signOut}
+          onDeleted={() => {
+            setUser(null)
+            window.location.hash = '#landing'
+          }}
+        />
+      )}
       {(tab === 'not-found' || (tab === 'result' && !resultTarget)) && <NotFound />}
       {/* Màn Quay chỉ bị ẩn, không bị gỡ: gỡ ra sẽ mất danh sách hiệp chưa gửi (nằm trong
           state của CaptureView) và tắt camera giữa chừng. */}
