@@ -1520,6 +1520,42 @@ button.measure-fix {
   background: color-mix(in srgb, var(--color-skeleton-bone) 18%, transparent);
 }
 
+.replay-tips {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--text-label);
+  line-height: 1.45;
+  color: var(--color-ink2);
+}
+
+.replay-tips strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.reference-stick {
+  padding-top: 20px;
+  box-sizing: border-box;
+}
+
+.reference-cue {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  text-align: center;
+  font-size: var(--text-caption);
+  color: var(--color-skeleton-joint);
+  opacity: 0.88;
+  pointer-events: none;
+}
+
 .replay-controls {
   display: flex;
   gap: 10px;
@@ -1710,6 +1746,84 @@ button.measure-fix {
 
 .train-prep .caption {
   font-size: var(--text-caption);
+}
+
+/* Chấm video có sẵn ngay trong trình duyệt (Việc 8) */
+.video-upload-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.video-upload-card h2,
+.video-upload-card > .label {
+  margin: 0;
+}
+
+.video-upload-card > .label {
+  font-size: var(--text-label);
+  color: var(--color-ink2);
+  line-height: 1.45;
+}
+
+.video-pick-btn {
+  width: 100%;
+}
+
+.video-preview {
+  border-radius: var(--radius-input);
+}
+
+.video-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-track);
+  overflow: hidden;
+}
+
+.video-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+  transition: width var(--motion-fast) var(--motion-ease);
+}
+
+.video-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.video-progress-row .label {
+  font-size: var(--text-label);
+  color: var(--color-ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+.video-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.video-confirm-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.video-confirm-actions .secondary-button,
+.video-confirm-actions .primary {
+  flex: 1 1 160px;
+  margin-top: 0;
 }
 
 /* Sẵn sàng / đếm ngược / đang ghi: phủ toàn màn hình, nền tối cố định ở cả chế độ sáng. */

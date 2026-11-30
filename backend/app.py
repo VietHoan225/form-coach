@@ -88,6 +88,9 @@ def exercise_info(name: str) -> dict[str, Any]:
         "name": exercise.name,
         "error_labels": list(exercise.error_labels),
         "error_display": {e: exercise.error_display.get(e, e) for e in exercise.error_labels},
+        "error_tips": {
+            e: exercise.error_tips[e] for e in exercise.error_labels if e in exercise.error_tips
+        },
     }
 
 

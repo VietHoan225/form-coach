@@ -129,6 +129,8 @@ def test_exercise_info_has_display_names(make_client) -> None:
     body = client.get("/api/exercises/pushup").json()
     assert body["error_display"]["hip_sag"] == "Hông võng"
     assert set(body["error_display"]) == set(body["error_labels"])
+    assert set(body["error_tips"]) == set(body["error_labels"])
+    assert all(body["error_tips"].values())
 
 
 def test_rep_replay_owner_only(make_client) -> None:

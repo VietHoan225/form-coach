@@ -34,6 +34,7 @@ def test_readme_example() -> None:
         "Rep 1–6, 8: tốt.",
         "Chưa xuống đủ sâu ở rep 9–12 (góc khuỷu ở đáy 104–110°, mục tiêu ≤ 67°).",
         "Hông võng ở rep 7.",
+        f"Gợi ý cho hiệp sau: {get_exercise('pushup').error_tips['shallow']}",
         "Hôm nay 36/50 rep, streak 4 ngày.",
     ]
 
@@ -55,7 +56,14 @@ def test_one_rep_with_two_errors_listed_under_each() -> None:
         "Hiệp này: 1 rep, 0 rep đúng kỹ thuật.",
         "Chưa xuống đủ sâu ở rep 1 (góc khuỷu ở đáy 90°, mục tiêu ≤ 67°).",
         "Chưa duỗi hết tay ở rep 1 (góc khuỷu ở đỉnh 130°, mục tiêu ≥ 146°).",
+        f"Gợi ý cho hiệp sau: {get_exercise('pushup').error_tips['shallow']}",
     ]
+
+
+def test_every_pushup_error_has_fix_tip() -> None:
+    ex = get_exercise("pushup")
+    assert set(ex.error_tips) == set(ex.error_labels)
+    assert all(tip.strip() for tip in ex.error_tips.values())
 
 
 def test_missing_measure_is_not_invented() -> None:

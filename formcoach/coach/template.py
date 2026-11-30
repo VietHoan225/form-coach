@@ -43,10 +43,15 @@ class TemplateCoach(Coach):
                 lines.append(f"Rep {rep_ranges(good)}: tốt.")
 
         rules = exercise.error_rules()
+        top_error: str | None = None
+        top_count = 0
         for error in exercise.error_labels:
             hit = [r for r in results if error in r.errors]
             if not hit:
                 continue
+            if len(hit) > top_count:
+                top_count = len(hit)
+                top_error = error
             name = exercise.error_display.get(error, error)
             line = f"{name} ở rep {rep_ranges([r.rep.index + 1 for r in hit])}"
             rule = rules.get(error)
@@ -66,6 +71,11 @@ class TemplateCoach(Coach):
                     label = label[0].lower() + label[1:]
                     line += f" ({label} {shown}, mục tiêu {target} {rule.threshold:.0f}{unit})"
             lines.append(line + ".")
+
+        if top_error is not None:
+            tip = exercise.error_tips.get(top_error)
+            if tip:
+                lines.append(f"Gợi ý cho hiệp sau: {tip}")
 
         if progress is not None:
             today = (

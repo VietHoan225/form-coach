@@ -55,6 +55,7 @@ export interface ExerciseInfo {
   name: string
   error_labels: string[]
   error_display: Record<string, string>
+  error_tips?: Record<string, string>
 }
 
 /** Một dòng của `GET /api/results` (lịch sử của mình, mới nhất trước). */

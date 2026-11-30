@@ -16,6 +16,18 @@ class PushUp(Exercise):
         "hip_high": "Hông nhô cao",
         "neck_drop": "Cổ gục hoặc rướn",
     }
+    # Câu hướng dẫn thực hành ngắn cho Coach và màn xem lại rep (không đặt thêm ngưỡng góc cứng).
+    error_tips = {
+        "shallow": "Hạ ngực xuống gần sàn hơn ở đáy mỗi rep rồi mới đẩy lên.",
+        "incomplete_lockout": (
+            "Đẩy hết tay về tư thế plank thẳng tay ở cuối rep trước khi xuống rep tiếp."
+        ),
+        "hip_sag": (
+            "Siết bụng và mông để giữ vai, hông và cổ chân thành một đường thẳng, tránh võng lưng."
+        ),
+        "hip_high": "Hạ nhẹ hông xuống ngang đường vai–cổ chân, giữ thân thẳng như tư thế plank.",
+        "neck_drop": "Giữ đầu thẳng trục với lưng, mắt nhìn chếch xuống sàn phía trước hai tay.",
+    }
     # Số đo hiện ở trang kết quả: góc khuỷu dễ hiểu và tự sửa được ("xuống thêm 20°"). Độ lệch
     # hông không có đơn vị dễ hiểu nên không hiện.
     measure_display = {
