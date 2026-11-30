@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchRepReplay } from '../results/api'
 import type { Measure, RepReplayData, ResultRep } from '../results/api'
 import { frameAt, measureText } from '../results/format'
+import FormReferenceFigure from './FormReferenceFigure'
 import StickFigure from './StickFigure'
 
 interface Props {
@@ -12,16 +13,18 @@ interface Props {
   rep: ResultRep
   measures: Measure[]
   errorName: (code: string) => string
+  errorTip?: (code: string) => string | undefined
   onClose: () => void
 }
 
 const SPEEDS = [1, 0.5] as const
 
-export default function RepReplay({ exercise, sessionId, rep, measures, errorName, onClose }: Props) {
+export default function RepReplay({ exercise, sessionId, rep, measures, errorName, errorTip, onClose }: Props) {
   const [data, setData] = useState<RepReplayData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1)
+  const [view, setView] = useState<'user' | 'sample'>('user')
   const [t, setT] = useState(0) // giây trong đoạn đang phát
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -62,6 +65,10 @@ export default function RepReplay({ exercise, sessionId, rep, measures, errorNam
 
   const frame = data ? frameAt(data.times_s, t) : -1
   const inRep = data ? t >= data.rep_start_s && t <= data.rep_end_s : false
+  const hasSample = rep.errors.length > 0 && exercise === 'pushup'
+  const tips = rep.errors
+    .map((code) => ({ code, label: errorName(code), tip: errorTip?.(code) }))
+    .filter((item): item is { code: string; label: string; tip: string } => Boolean(item.tip))
 
   return (
     <div className="replay-backdrop" onClick={onClose}>
@@ -92,14 +99,45 @@ export default function RepReplay({ exercise, sessionId, rep, measures, errorNam
           </p>
         )}
 
+        {tips.length > 0 && (
+          <ul className="replay-tips">
+            {tips.map((item) => (
+              <li key={item.code}>
+                <strong>{item.label}:</strong> {item.tip}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {hasSample && (
+          <div className="segmented" role="group" aria-label="Chế độ xem lại">
+            <button type="button" aria-pressed={view === 'user'} onClick={() => setView('user')}>
+              Rep của bạn
+            </button>
+            <button type="button" aria-pressed={view === 'sample'} onClick={() => setView('sample')}>
+              Xem mẫu đúng
+            </button>
+          </div>
+        )}
+
         <div className="replay-stage">
-          {error && <p className="form-alert">Không tải được rep ({error}).</p>}
-          {!data && !error && <p className="label">Đang tải…</p>}
-          {data && frame >= 0 && (
-            <StickFigure joints={data.joints} points={data.keypoints[frame]} frameSize={data.frame_size} />
+          {view === 'sample' && hasSample ? (
+            <FormReferenceFigure errors={rep.errors} playing={playing} speed={speed} />
+          ) : (
+            <>
+              {error && <p className="form-alert">Không tải được rep ({error}).</p>}
+              {!data && !error && <p className="label">Đang tải…</p>}
+              {data && frame >= 0 && (
+                <StickFigure joints={data.joints} points={data.keypoints[frame]} frameSize={data.frame_size} />
+              )}
+              {/* Đoạn phát có đệm 0,3 s trước/sau rep: báo rõ đang ở trong rep hay ở phần đệm. */}
+              {data && (
+                <span className={inRep ? 'replay-phase in' : 'replay-phase'}>
+                  {inRep ? 'Trong rep' : 'Trước / sau rep'}
+                </span>
+              )}
+            </>
           )}
-          {/* Đoạn phát có đệm 0,3 s trước/sau rep: báo rõ đang ở trong rep hay ở phần đệm. */}
-          {data && <span className={inRep ? 'replay-phase in' : 'replay-phase'}>{inRep ? 'Trong rep' : 'Trước / sau rep'}</span>}
         </div>
 
         <div className="replay-controls">
@@ -114,7 +152,11 @@ export default function RepReplay({ exercise, sessionId, rep, measures, errorNam
             ))}
           </div>
         </div>
-        <p className="caption">Chỉ có khung xương (video không được lưu).</p>
+        <p className="caption">
+          {view === 'sample' && hasSample
+            ? 'Hoạt ảnh tham khảo minh hoạ tư thế (không thay thế huấn luyện viên).'
+            : 'Chỉ có khung xương (video không được lưu).'}
+        </p>
       </div>
     </div>
   )

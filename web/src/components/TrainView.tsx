@@ -4,12 +4,15 @@
 // thị); không kết nối được thì vẫn ghi và hiện đồng hồ. Kết quả từng rep luôn từ phân tích cả
 // hiệp sau khi gửi. Không có logic ML ở đây.
 import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { MEDIAPIPE_VERSION, MODEL_NAME } from '../pose/landmarker'
 import { formatDuration } from '../results/format'
 import { FrameRecorder, MAX_SESSION_MS, buildSession, toKeypoints } from '../session/format'
+import type { SessionFile } from '../session/format'
 import { useSessionUpload } from '../session/upload'
 import { FULL_BODY_RATIO, RollingRatio, bodyVisible } from '../train/body'
 import { FpsMeter, MAX_SEND_FPS, SendThrottle, encodeFrame, liveUrl, parseServerMessage } from '../train/live'
+import { analyzeVideoFile } from '../train/videoPose'
 import CameraPose from './CameraPose'
 import type { PoseFrame } from './CameraPose'
 import SetupGuideModal from './SetupGuideModal'
@@ -22,6 +25,12 @@ const COUNTDOWN_S = 5 // bạn chọn 5 s (canvas ghi 3 s) để kịp đặt m�
 type Stage = 'prep' | 'ready' | 'countdown' | 'recording'
 // off: chưa ghi · connecting: đang mở kết nối · live: đã nhận số từ server · failed: không được
 type LiveStatus = 'off' | 'connecting' | 'live' | 'failed'
+type VideoState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'analyzing'; percent: number; frames: number; seen: number }
+  | { kind: 'confirm'; session: SessionFile; warning: string }
+  | { kind: 'error'; text: string }
 
 const landscapeQuery = () => window.matchMedia('(orientation: landscape)')
 
@@ -30,6 +39,7 @@ export default function TrainView() {
   // Luôn mở ở Chuẩn bị: không tự bật camera ngay khi mở app (vd laptop vốn đã nằm ngang).
   const [stage, setStage] = useState<Stage>('prep')
   const [guideOpen, setGuideOpen] = useState(false)
+  const [videoState, setVideoState] = useState<VideoState>({ kind: 'idle' })
   const [cameraOn, setCameraOn] = useState(false)
   const [framePortrait, setFramePortrait] = useState(false)
   const [fullBody, setFullBody] = useState(false)
@@ -46,6 +56,10 @@ export default function TrainView() {
   const frameSizeRef = useRef<[number, number]>([0, 0])
   const ratioRef = useRef(new RollingRatio(30)) // ~1 s ở 30 fps
   const lastUpdate = useRef(0)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoPreviewRef = useRef<HTMLVideoElement>(null)
+  const videoCanvasRef = useRef<HTMLCanvasElement>(null)
+  const videoAbortRef = useRef<AbortController | null>(null)
 
   // Theo dõi hướng màn hình: xoay ngang ở màn Chuẩn bị → tự sang Sẵn sàng; xoay dọc lại khi
   // đang Sẵn sàng → về Chuẩn bị (camera tắt). Đang đếm ngược / đang ghi thì không đổi màn.
@@ -54,6 +68,12 @@ export default function TrainView() {
     const q = landscapeQuery()
     const onChange = () => {
       setLandscape(q.matches)
+      if (q.matches) {
+        videoAbortRef.current?.abort()
+        setVideoState((cur) =>
+          cur.kind === 'loading' || cur.kind === 'analyzing' ? { kind: 'idle' } : cur,
+        )
+      }
       setStage((s) => (s === 'prep' && q.matches ? 'ready' : s === 'ready' && !q.matches ? 'prep' : s))
     }
     q.addEventListener('change', onChange)
@@ -76,8 +96,80 @@ export default function TrainView() {
     return () => window.clearTimeout(timer)
   }, [stage, countdown])
 
-  // Rời màn Tập giữa chừng (gỡ component): đóng kết nối.
-  useEffect(() => () => closeLive(), [])
+  // Rời màn Tập giữa chừng (gỡ component): đóng kết nối và dừng phân tích video nếu đang chạy.
+  useEffect(
+    () => () => {
+      closeLive()
+      videoAbortRef.current?.abort()
+    },
+    [],
+  )
+
+  function cancelVideoAnalysis() {
+    videoAbortRef.current?.abort()
+    videoAbortRef.current = null
+    setVideoState({ kind: 'idle' })
+  }
+
+  async function handleVideoPicked(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // để chọn lại cùng file vẫn kích hoạt onChange
+    if (!file) return
+
+    setMessage(null)
+    videoAbortRef.current?.abort()
+    const controller = new AbortController()
+    videoAbortRef.current = controller
+    setVideoState({ kind: 'loading' })
+
+    try {
+      const result = await analyzeVideoFile(file, {
+        video: videoPreviewRef.current,
+        canvas: videoCanvasRef.current,
+        signal: controller.signal,
+        onProgress: (p) => {
+          setVideoState({ kind: 'analyzing', percent: p.percent, frames: p.frames, seen: p.seen })
+        },
+      })
+      if (controller.signal.aborted) return
+
+      if (!result.assessment.ok) {
+        setVideoState({
+          kind: 'error',
+          text: result.assessment.reason ?? 'Video chưa đủ điều kiện để phân tích.',
+        })
+        return
+      }
+
+      const session = buildSession({
+        exercise: EXERCISE,
+        setErrors: [],
+        notes: '',
+        captureMode: 'train',
+        startedAt: new Date(),
+        frameSize: result.frameSize,
+        frames: result.frames,
+        source: { version: MEDIAPIPE_VERSION, model: MODEL_NAME },
+      })
+
+      if (result.assessment.warning) {
+        setVideoState({ kind: 'confirm', session, warning: result.assessment.warning })
+        return
+      }
+      setVideoState({ kind: 'idle' })
+      upload(session)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setVideoState({
+        kind: 'error',
+        text: err instanceof Error ? err.message : String(err),
+      })
+    } finally {
+      if (videoAbortRef.current === controller) {
+        videoAbortRef.current = null
+      }
+    }
+  }
 
   /** Mở WebSocket đếm trực tiếp. Lỗi ở đây không chặn việc ghi hiệp (ghi nằm ở trình duyệt). */
   function openLive() {
@@ -154,6 +246,7 @@ export default function TrainView() {
   function cancel() {
     if (stage === 'recording' && !window.confirm('Huỷ hiệp đang ghi?')) return
     setGuideOpen(false)
+    cancelVideoAnalysis()
     recorderRef.current = null
     closeLive()
     setLive({ status: 'off', reps: null })
@@ -229,7 +322,14 @@ export default function TrainView() {
           <div className="prep-wait">
             {landscape ? (
               // Máy đã nằm ngang sẵn (laptop, hoặc đã xoay trước khi mở): bấm để bật camera.
-              <button type="button" className="primary" onClick={() => setStage('ready')}>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  cancelVideoAnalysis()
+                  setStage('ready')
+                }}
+              >
                 Tiếp tục
               </button>
             ) : (
@@ -245,6 +345,110 @@ export default function TrainView() {
               </>
             )}
           </div>
+
+          <section className="card video-upload-card">
+            <h2>Hoặc chấm video có sẵn</h2>
+            <p className="label">
+              Chọn clip quay từ bên hông, thấy cả người (tối đa 30 phút). Video chỉ xử lý ngay trong
+              trình duyệt, không gửi lên máy chủ.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/*"
+              hidden
+              onChange={handleVideoPicked}
+            />
+
+            <div
+              className="stage video-preview"
+              hidden={videoState.kind !== 'loading' && videoState.kind !== 'analyzing'}
+            >
+              <video ref={videoPreviewRef} muted playsInline />
+              <canvas ref={videoCanvasRef} />
+            </div>
+
+            {videoState.kind === 'idle' && (
+              <button
+                type="button"
+                className="secondary-button video-pick-btn"
+                disabled={uploading > 0}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Chọn video để chấm
+              </button>
+            )}
+
+            {(videoState.kind === 'loading' || videoState.kind === 'analyzing') && (
+              <div className="video-progress">
+                <div className="video-progress-bar" aria-hidden="true">
+                  <div
+                    className="video-progress-fill"
+                    style={{
+                      width:
+                        videoState.kind === 'analyzing'
+                          ? `${Math.max(4, videoState.percent)}%`
+                          : '8%',
+                    }}
+                  />
+                </div>
+                <div className="video-progress-row">
+                  <span className="label" role="status">
+                    {videoState.kind === 'loading'
+                      ? 'Đang nạp video và mô hình nhận diện…'
+                      : `Đang phân tích ${videoState.percent}% (${videoState.seen}/${videoState.frames} khung có người)…`}
+                  </span>
+                  <button type="button" className="text-button" onClick={cancelVideoAnalysis}>
+                    Huỷ
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {videoState.kind === 'confirm' && (
+              <div className="video-confirm">
+                <p className="form-notice" role="status">
+                  {videoState.warning}
+                </p>
+                <div className="video-confirm-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setVideoState({ kind: 'idle' })}
+                  >
+                    Chọn video khác
+                  </button>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={uploading > 0}
+                    onClick={() => {
+                      const { session } = videoState
+                      setVideoState({ kind: 'idle' })
+                      upload(session)
+                    }}
+                  >
+                    Vẫn chấm video này
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {videoState.kind === 'error' && (
+              <div className="video-confirm">
+                <div className="form-alert" role="alert">
+                  {videoState.text}
+                </div>
+                <button
+                  type="button"
+                  className="secondary-button video-pick-btn"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Chọn video khác
+                </button>
+              </div>
+            )}
+          </section>
         </div>
       ) : (
         <div className="train-stage">

@@ -260,6 +260,7 @@ export default function ResultView({ exercise, sessionId }: Props) {
           rep={result.reps[replay]}
           measures={result.measures}
           errorName={name}
+          errorTip={(code) => info.error_tips?.[code]}
           onClose={() => setReplay(null)}
         />
       )}

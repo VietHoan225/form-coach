@@ -32,6 +32,7 @@ class Exercise(ABC):
     Tuỳ chọn:
         error_display: mã lỗi -> tên hiển thị cho người dùng (vd "hip_sag" -> "Hông võng").
             Lỗi không có trong đây thì giao diện hiện mã lỗi.
+        error_tips: mã lỗi -> gợi ý cách sửa ngắn cho người dùng (dùng cho Coach và xem lại rep).
         measure_display: đặc trưng -> (tên, đơn vị) hiện số đo từng rep cho người dùng, vd
             "min_elbow_angle" -> ("Góc khuỷu ở đáy", "°"). Chỉ khai báo số đo người tập hiểu
             được; mục tiêu lấy từ `error_rules()` của lỗi dùng đặc trưng đó.
@@ -40,6 +41,7 @@ class Exercise(ABC):
     name: str
     error_labels: list[str]
     error_display: dict[str, str] = {}
+    error_tips: dict[str, str] = {}
     measure_display: dict[str, tuple[str, str]] = {}
 
     @abstractmethod
